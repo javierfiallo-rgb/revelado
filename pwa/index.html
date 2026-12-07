@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Revelado</title>
+<meta name="description" content="Filtros de película y collages para las fotos de tu cámara vieja.">
+<meta name="theme-color" content="#14110F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Revelado">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #14110F; --panel: #1F1A17; --line: #362E29; --ink: #F4EEE2; --muted: #A9A096;
+    --accent: #FF8A1F; --accent-ink: #1A0E04;
+    --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  /* Pantalla fija: sin corrimiento de lado a lado, sin rebote y sin zoom con doble toque.
+     Las tiras de fotos, filtros y marcos siguen deslizando de costado por dentro. */
+  html, body { margin: 0; background: var(--bg); color: var(--ink); width: 100%; max-width: 100%;
+               overflow-x: hidden; overflow-x: clip; overscroll-behavior: none; }
+  body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+  body { font: 16px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif; min-height: 100dvh;
+         padding: calc(var(--top) + 12px) 16px calc(var(--bottom) + 92px); }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+  h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 18px 0 8px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .sello { font: 700 15px ui-monospace, Menlo, monospace; color: #ffb347; text-shadow: 0 0 6px #ff6a00; }
+  button { font: inherit; color: var(--ink); background: #2A2420; border: 1px solid var(--line); border-radius: 12px;
+           padding: 11px 14px; min-height: 44px; cursor: pointer; }
+  button:disabled { opacity: .45; }
+  button.activo { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .grande { width: 100%; background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 650; font-size: 17px; padding: 14px; }
+  .fila { display: flex; gap: 8px; margin-top: 10px; }
+  .fila > * { flex: 1; }
+  [hidden] { display: none !important; }
+
+  .vacio { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .vacio ol { margin: 8px 0 18px; padding-left: 20px; color: var(--muted); }
+  .vacio li { margin: 6px 0; }
+  .vacio b { color: var(--ink); }
+
+  .tira { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
+  .tira::-webkit-scrollbar { display: none; }
+  .mini { padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; flex: 0 0 auto; min-height: 0; background: none; }
+  .mini canvas { display: block; height: 64px; width: auto; }
+  .mini.activo { border-color: var(--accent); background: none; }
+  .mas { flex: 0 0 64px; height: 68px; font-size: 26px; padding: 0; }
+
+  .marco { background: #000; border-radius: 12px; overflow: hidden; }
+  #previa { display: block; width: 100%; height: auto; }
+
+  .chips { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; padding: 0; background: none; border: 0; min-height: 0; width: 92px; text-align: center; }
+  .chip canvas { display: block; width: 92px; height: 69px; object-fit: cover; border-radius: 8px; border: 2px solid transparent; }
+  .chip span { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.2; }
+  .chip.activo { background: none; }
+  .chip.activo canvas { border-color: var(--accent); }
+  .chip.activo span { color: var(--ink); font-weight: 600; }
+
+  label.ctl { display: block; font-size: 14px; margin: 12px 0 2px; }
+  label.ctl output { float: right; color: var(--muted); }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 32px; }
+  label.check { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 15px; }
+  label.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+
+  #lienzo { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 12px; touch-action: none; background: #000; }
+  .estilos { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .estilos button { flex: 0 0 auto; }
+  .ayuda { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+
+  nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 10px 16px calc(var(--bottom) + 10px);
+        background: rgba(20, 17, 15, .92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
+  nav button { flex: 1; }
+
+  #aviso { position: fixed; left: 16px; right: 16px; bottom: calc(var(--bottom) + 84px); background: #2A2420; border: 1px solid var(--line);
+           border-radius: 12px; padding: 6px 6px 6px 14px; font-size: 15px; box-shadow: 0 8px 30px #0009; z-index: 5;
+           display: flex; align-items: center; gap: 8px; }
+  #aviso span { flex: 1; }
+  .x { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; }
+  /* Hojas que suben desde abajo (listo para compartir, elegir fotos) */
+  .hoja { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; z-index: 10; }
+  .hoja > div { position: relative; width: 100%; max-height: 88dvh; overflow-y: auto; background: var(--panel); border-radius: 20px 20px 0 0; padding: 20px 16px calc(var(--bottom) + 20px); }
+  .hoja .x { position: absolute; top: 10px; right: 10px; }
+  .hoja .titulo { margin: 0 0 12px; font-size: 18px; font-weight: 600; padding-right: 50px; }
+  .hoja .ayuda { overflow-wrap: anywhere; }
+
+  /* Boton de compartir en redes: icono + texto + las apps donde se puede compartir */
+  .redes { display: flex; align-items: center; gap: 12px; text-align: left; }
+  .redes svg { flex: 0 0 26px; }
+  .redes small { display: block; font-size: 13px; font-weight: 500; opacity: .75; }
+  .icono { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
+  /* Listas de albumes, proyectos y collages */
+  .lista { display: grid; gap: 10px; }
+  .tarjeta { display: flex; align-items: center; gap: 12px; text-align: left; padding: 8px; background: var(--panel); width: 100%; }
+  .tarjeta img, .tarjeta .sinFoto { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: #000; flex: 0 0 64px; }
+  .tarjeta span { min-width: 0; }
+  .tarjeta b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tarjeta small { color: var(--muted); font-size: 14px; }
+  .nuevo { display: flex; gap: 8px; margin-top: 12px; }
+  .nuevo input { flex: 1; min-width: 0; font: inherit; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: #2A2420; color: var(--ink); }
+  .nuevo button { flex: 0 0 auto; width: auto; }
+  .barra { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .barra h2 { margin: 0; font-size: 19px; text-transform: none; letter-spacing: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .volver { flex: 0 0 auto; padding: 8px 12px; }
+  .peligro { color: #ff9b8f; }
+  .mini img { display: block; height: 64px; width: auto; }
+  .mini.elegida { border-color: var(--accent); position: relative; }
+  .mini.elegida::after { content: "✓"; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%;
+                         background: var(--accent); color: var(--accent-ink); font-size: 13px; line-height: 20px; text-align: center; font-weight: 700; }
+  .grilla { display: flex; flex-wrap: wrap; gap: 6px; }
+  .grilla .mini { opacity: .55; } .grilla .mini.elegida { opacity: 1; }
+  .selectorLista h3 { font-size: 14px; margin: 14px 0 6px; color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Revelado<small>Filtros de película para tu cámara Vintage</small></h1>
+  <span class="sello" aria-hidden="true">'26</span>
+</header>
+
+<section id="vista-revelar">
+  <!-- Lista de albumes -->
+  <div id="albumes">
+    <h2 style="margin-top:0">Álbumes</h2>
+    <div id="listaAlbumes" class="lista"></div>
+    <form id="nuevoAlbum" class="nuevo">
+      <input id="nombreAlbum" maxlength="40" placeholder="Nombre (ej: Cumple de Ana)" autocomplete="off" enterkeyhint="done" aria-label="Nombre del álbum nuevo">
+      <button class="grande">Crear álbum</button>
+    </form>
+    <div id="ayudaFotos" class="vacio" style="margin-top:14px">
+      <h2 style="margin-top:0">Cómo traer las fotos</h2>
+      <ol>
+        <li>Conectá la cámara al iPhone con el cable y <b>prendela</b>.</li>
+        <li>Abrí <b>Fotos</b> → <b>Import</b> y tocá <b>Import All</b> (Importar todo).</li>
+        <li>Volvé acá, creá un <b>álbum</b> y elegí las fotos.</li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- Un album abierto -->
+  <div id="album" hidden>
+    <div class="barra"><button id="volverAlbumes" class="volver">‹ Álbumes</button><h2 id="tituloAlbum"></h2></div>
+    <div class="fila"><button id="renombrarAlbum">Renombrar</button><button id="borrarAlbum" class="peligro">Borrar álbum</button></div>
+
+    <div id="vacio" class="vacio" style="margin-top:12px">
+      <p style="margin-top:0">El álbum está vacío. Elegí las fotos de la galería que van acá.</p>
+      <button id="elegir" class="grande">Elegir fotos</button>
+    </div>
+
+    <div id="editor" hidden>
+      <button id="compartirAlbum" class="grande redes" style="margin-top:10px">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+        <span>Compartir álbum<small id="compartirAlbumTxt"></small></span>
+      </button>
+      <h2><span id="cuenta"></span></h2>
+      <div class="tira"><div id="tira" style="display:contents"></div><button id="elegir2" class="mas" aria-label="Agregar fotos">+</button></div>
+      <div class="marco"><canvas id="previa"></canvas></div>
+
+      <h2>Película</h2>
+      <div id="chips" class="chips"></div>
+
+      <h2>Marco</h2>
+      <div id="marcos" class="estilos"></div>
+
+      <label class="ctl" for="intensidad">Intensidad <output id="vIntensidad"></output></label>
+      <input id="intensidad" type="range" min="0" max="100" step="1">
+      <label class="check"><input id="fecha" type="checkbox"> Fecha naranja</label>
+
+      <div class="fila"><button id="todas">Usar en todas</button><button id="quitarFoto" class="peligro">Quitar foto</button></div>
+      <div class="fila">
+        <button id="guardar" class="grande">Guardar esta</button>
+        <button id="compartirFoto" class="icono">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Compartir
+        </button>
+      </div>
+    </div>
+  </div>
+  <input id="archivo" type="file" accept="image/*" multiple hidden>
+</section>
+
+<section id="vista-collage" hidden>
+  <!-- Lista de proyectos -->
+  <div id="proyectos">
+    <h2 style="margin-top:0">Proyectos de collage</h2>
+    <div id="listaProyectos" class="lista"></div>
+    <form id="nuevoProyecto" class="nuevo">
+      <input id="nombreProyecto" maxlength="40" placeholder="Nombre (ej: Verano 2008)" autocomplete="off" enterkeyhint="done" aria-label="Nombre del proyecto nuevo">
+      <button class="grande">Crear proyecto</button>
+    </form>
+    <p class="ayuda">Un proyecto junta fotos de cualquier álbum. Adentro armás todos los collages que quieras.</p>
+  </div>
+
+  <!-- Un proyecto abierto -->
+  <div id="proyecto" hidden>
+    <div class="barra"><button id="volverProyectos" class="volver">‹ Proyectos</button><h2 id="tituloProyecto"></h2></div>
+    <h2>Fotos del proyecto <span id="cuentaProyecto"></span></h2>
+    <div class="tira"><div id="tiraProyecto" style="display:contents"></div><button id="agregarFotos" class="mas" aria-label="Agregar o quitar fotos">+</button></div>
+    <h2>Collages</h2>
+    <div id="listaCollages" class="lista"></div>
+    <button id="nuevoCollage" class="grande" style="margin-top:10px">Nuevo collage</button>
+    <div class="fila"><button id="renombrarProyecto">Renombrar</button><button id="borrarProyecto" class="peligro">Borrar proyecto</button></div>
+  </div>
+
+  <!-- Un collage abierto -->
+  <div id="cEditor" hidden>
+    <div class="barra"><button id="volverProyecto" class="volver">‹ Proyecto</button><h2 id="tituloCollage"></h2></div>
+    <h2>Fotos de este collage <span id="cuentaCollage"></span></h2>
+    <div id="tiraCollage" class="tira"></div>
+    <div id="estilos" class="estilos"></div>
+    <div class="fila"><button id="cMezclar">Mezclar</button><button id="cDeshacer" disabled>Deshacer</button></div>
+    <canvas id="lienzo" width="1080" height="1350" style="margin-top:10px"></canvas>
+    <p id="cSinSel" class="ayuda">Tocá una foto y movela con un dedo. Con dos dedos: pellizcá para el tamaño y girá para el giro.</p>
+    <div id="cControles" hidden>
+      <div class="fila"><button id="cMover" class="activo">Mover</button><button id="cEncuadrar">Encuadrar</button></div>
+      <label class="ctl" for="cTam">Tamaño</label><input id="cTam" type="range" min="50" max="200" step="1">
+      <label class="ctl" for="cGiro">Giro</label><input id="cGiro" type="range" min="-30" max="30" step="0.5">
+      <label class="ctl" for="cZoom">Zoom de la foto</label><input id="cZoom" type="range" min="100" max="300" step="1">
+      <div class="fila"><button id="cFrente">Al frente</button><button id="cAtras">Atrás</button></div>
+    </div>
+    <div class="fila">
+      <button id="cGuardar" class="grande">Guardar collage</button>
+      <button id="cCompartir" class="icono">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Compartir
+      </button>
+    </div>
+    <div class="fila"><button id="cBorrar" class="peligro">Borrar collage</button></div>
+  </div>
+</section>
+
+<nav>
+  <button id="tab-revelar" class="activo">Revelar</button>
+  <button id="tab-collage">Collage</button>
+</nav>
+
+<div id="aviso" role="status" hidden><span id="avisoTxt"></span><button id="avisoX" class="x" aria-label="Cerrar aviso">✕</button></div>
+
+<!-- Lista para compartir -->
+<div id="listo" class="hoja" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="listoTxt">
+    <button id="listoX" class="x" aria-label="Cerrar">✕</button>
+    <p id="listoTxt" class="titulo"></p>
+    <button id="compartir" class="grande redes">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+      <span>Compartir en redes<small>Instagram, WhatsApp, Facebook, TikTok y tus otras apps</small></span>
+    </button>
+    <div class="fila"><button id="guardarFotos">Guardar en Fotos</button><button id="descargar">Descargar</button></div>
+    <p class="ayuda"><b>Guardar en Fotos:</b> en la hoja que se abre tocá <b>Guardar imagen</b>. <b>Descargar</b> la deja en la app Archivos.</p>
+    <div class="fila"><button id="cerrarListo">Cerrar</button></div>
+  </div>
+</div>
+
+<!-- Elegir fotos de los albumes para un proyecto de collage -->
+<div id="selector" class="hoja" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="selectorTxt">
+    <button id="selectorX" class="x" aria-label="Cerrar">✕</button>
+    <p id="selectorTxt" class="titulo">Fotos del proyecto</p>
+    <p class="ayuda" style="margin-top:-6px">Tocá las fotos para sumarlas o sacarlas.</p>
+    <div id="selectorLista" class="selectorLista"></div>
+    <button id="selectorListo" class="grande" style="margin-top:14px">Listo</button>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

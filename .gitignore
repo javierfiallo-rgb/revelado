@@ -1,0 +1,16 @@
+# Lista blanca: solo se sube lo que se nombra abajo.
+# Fotos personales, firmware de la camara, volcados de memoria y desensamblados NO se suben
+# (privacidad y derechos de autor del firmware).
+/*
+!/.gitignore
+!/README.md
+!/pwa/
+!/tools/
+!/muestras/
+/muestras/*
+!/muestras/marcos.html
+!/docs/
+
+tools/node_modules/
+tools/__pycache__/
+*.pyc

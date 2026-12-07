@@ -1,0 +1,8 @@
+{
+  "name": "revelado-tools",
+  "private": true,
+  "description": "Herramientas de escritorio: hojas de muestra de filtros e iconos de la PWA (sharp).",
+  "dependencies": {
+    "sharp": "0.35.5"
+  }
+}

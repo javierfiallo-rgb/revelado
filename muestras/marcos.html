@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Muestra de marcos</title></head>
+<body style="background:#111;color:#eee;font:14px sans-serif">
+<p id="estado">Generando…</p>
+<script type="module">
+// Arma una hoja por foto con todos los marcos de pwa/marcos.js (mismo codigo que la app)
+// y la guarda en muestras/marcos_<foto>.jpg via tools/servidor.mjs.
+import { LOOKS, aplicar, textoFecha } from '../pwa/filtros.js';
+import { MARCOS } from '../pwa/marcos.js';
+
+const FOTOS = [['100_1838.JPG', 'GOLD', '01 12 \'26'], ['100_1950.JPG', 'PORTRA', '02 12 \'26']];
+const TILE = 540, COLS = 2, ALTO = 560;
+
+async function foto(nombre, look) {
+  const im = new Image(); im.src = 'originales/' + nombre; await im.decode();
+  const s = 1080 / Math.max(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas');
+  c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+  const ctx = c.getContext('2d'); ctx.drawImage(im, 0, 0, c.width, c.height);
+  const d = ctx.getImageData(0, 0, c.width, c.height); aplicar(d.data, c.width, c.height, LOOKS[look], 3, 1); ctx.putImageData(d, 0, 0);
+  return c;
+}
+
+const salida = [];
+for (const [nombre, look, fecha] of FOTOS) {
+  const base = await foto(nombre, look);
+  const claves = Object.keys(MARCOS).filter(k => k !== 'NINGUNO');
+  const hoja = document.createElement('canvas'); hoja.width = TILE * COLS; hoja.height = ALTO * Math.ceil(claves.length / COLS);
+  const h = hoja.getContext('2d'); h.fillStyle = '#2a2622'; h.fillRect(0, 0, hoja.width, hoja.height);
+  claves.forEach((k, i) => {
+    const m = MARCOS[k].dibujar(base, { fecha, numero: 12 });
+    const x0 = (i % COLS) * TILE, y0 = Math.floor(i / COLS) * ALTO, area = ALTO - 46;
+    const s = Math.min((TILE - 30) / m.width, (area - 20) / m.height);
+    h.drawImage(m, x0 + (TILE - m.width * s) / 2, y0 + 10 + (area - 20 - m.height * s) / 2, m.width * s, m.height * s);
+    h.fillStyle = '#fff'; h.font = 'bold 20px Arial'; h.fillText(`${i + 1}. ${MARCOS[k].nombre}`, x0 + 16, y0 + ALTO - 18);
+  });
+  const blob = await new Promise(ok => hoja.toBlob(ok, 'image/jpeg', 0.88));
+  const archivo = `marcos_${nombre.replace('.JPG', '')}.jpg`;
+  await fetch('/guardar/' + archivo, { method: 'POST', body: blob });
+  salida.push(archivo);
+}
+document.getElementById('estado').textContent = 'listo: ' + salida.join(', ');
+</script>
+</body></html>
