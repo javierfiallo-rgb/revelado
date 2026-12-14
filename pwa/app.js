@@ -76,15 +76,25 @@ const usaFecha = f => f.conFecha ?? LOOKS[f.look].fecha;
 
 const conMarco = (f, c) => MARCOS[f.marco].dibujar(c, { fecha: textoFecha(f.fecha), numero: fotos.indexOf(f) + 1 });
 
-// Algunos marcos recortan la foto (Polaroid la deja cuadrada). Si la fecha se pone antes,
-// el recorte se la lleva. Por eso: primero se recorta al centro con la forma del marco, despues la fecha.
+// Algunos marcos recortan la foto (Polaroid la deja cuadrada). Con un marco puesto, el usuario ubica
+// la foto con los dedos: f.encuadre = { x, y } (0..1, donde cae el recorte; 0.5 = centro) y zoom (1..3).
+// Si la fecha se pone antes, el recorte se la lleva. Por eso: primero se recorta, despues la fecha.
+const CENTRADO = { x: 0.5, y: 0.5, zoom: 1 };
+const mueve = f => f.marco !== 'NINGUNO';
+const encuadreDe = f => (mueve(f) && f.encuadre) || CENTRADO;
+
+// La ventana del marco dentro de la foto (ancho x alto, en px de la foto), antes del zoom.
+function ventana(f, cw, ch) {
+  const a = MARCOS[f.marco].aspecto?.({ width: cw, height: ch }) ?? cw / ch;
+  return { w: Math.min(cw, Math.round(ch * a)), h: Math.min(ch, Math.round(cw / a)) };
+}
+
 function recorte(f, c) {
-  const a = MARCOS[f.marco].aspecto?.(c);
-  if (!a) return c;
-  const w = Math.min(c.width, Math.round(c.height * a)), h = Math.min(c.height, Math.round(c.width / a));
-  if (w === c.width && h === c.height) return c;
+  const { w, h } = ventana(f, c.width, c.height), e = encuadreDe(f);
+  if (w === c.width && h === c.height && e.zoom === 1) return c;
+  const sw = w / e.zoom, sh = h / e.zoom;
   const r = document.createElement('canvas'); r.width = w; r.height = h;
-  r.getContext('2d').drawImage(c, (c.width - w) / 2, (c.height - h) / 2, w, h, 0, 0, w, h);
+  r.getContext('2d').drawImage(c, (c.width - sw) * e.x, (c.height - sh) * e.y, sw, sh, 0, 0, w, h);
   return r;
 }
 
@@ -138,7 +148,7 @@ for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev
 // ---------- guardar en el telefono ----------
 const sinEspacio = () => aviso('No se pudo guardar. Puede que el iPhone esté sin espacio.', 6000);
 const registro = f => ({ id: f.id, album: f.album, blob: f.blob, mini: f.mini, nombre: f.nombre, fecha: +f.fecha,
-  look: f.look, intensidad: f.intensidad, conFecha: f.conFecha, marco: f.marco, orden: f.orden });
+  look: f.look, intensidad: f.intensidad, conFecha: f.conFecha, marco: f.marco, encuadre: f.encuadre, orden: f.orden });
 let albumCambio = false;   // el collage vuelve a leer las fotos si cambiaron en Revelar
 const guardarFoto = f => { albumCambio = true; return db.guardar('fotos', registro(f)).catch(sinEspacio); };
 const nuevoId = () => crypto.randomUUID();
@@ -253,7 +263,7 @@ $('archivo').addEventListener('change', async () => {
       const tal = Math.max(orig.naturalWidth, orig.naturalHeight) <= ALTA && file.type === 'image/jpeg';
       const blob = tal ? file : await aBlob(lienzoDe(orig, ALTA));
       const f = { id: nuevoId(), album: album.id, blob, mini: await aBlob(lienzoDe(orig, 240)), nombre: file.name || 'foto.jpg',
-        fecha: await fechaDe(file), look: 'GOLD', intensidad: 100, conFecha: null, marco: 'NINGUNO', orden: Date.now() + n };
+        fecha: await fechaDe(file), look: 'GOLD', intensidad: 100, conFecha: null, marco: 'NINGUNO', encuadre: null, orden: Date.now() + n };
       try { await db.guardar('fotos', registro(f)); } catch { sinLugar = true; break; }
       f.img = tal ? orig : await cargarImagen(blob);
       fotos.push(f); albumCambio = true;
@@ -309,6 +319,7 @@ function pintarPrevia() {
     if (usaFecha(f)) dibujarFecha(r.getContext('2d'), r.width, r.height, textoFecha(f.fecha));
     const final = conMarco(f, r), c = $('previa');
     c.width = final.width; c.height = final.height; c.getContext('2d').drawImage(final, 0, 0);
+    c.classList.toggle('mueve', mueve(f)); $('encuadre').hidden = !mueve(f);
     $('fecha').checked = usaFecha(f);
     $('vIntensidad').textContent = f.intensidad + '%';
     [...$('chips').children].forEach(b => b.classList.toggle('activo', b.dataset.look === f.look));
@@ -352,6 +363,48 @@ for (const [k, m] of Object.entries(MARCOS)) {
   b.onclick = () => { if (actual >= 0) { fotos[actual].marco = k; pintarPrevia(); guardarFoto(fotos[actual]); } };
   $('marcos').appendChild(b);
 }
+
+// ---------- ubicar la foto dentro del marco ----------
+// Con un marco puesto: 1 dedo arrastra la foto dentro de la ventana del marco; 2 dedos (pellizcar) la acercan.
+const dedos = new Map();
+let toque = null;
+const limite = (v, a, b) => Math.min(b, Math.max(a, v));
+const centro = ps => ({ x: ps.reduce((s, p) => s + p.x, 0) / ps.length, y: ps.reduce((s, p) => s + p.y, 0) / ps.length });
+const separacion = ps => ps.length > 1 ? Math.hypot(ps[1].x - ps[0].x, ps[1].y - ps[0].y) : 0;
+// Cada vez que entra o sale un dedo, el gesto arranca de nuevo desde donde esta la foto (asi no salta).
+function empezarToque() {
+  const ps = [...dedos.values()];
+  toque = ps.length ? { e: { ...encuadreDe(fotos[actual]) }, p: centro(ps), d: separacion(ps) } : null;
+}
+$('previa').addEventListener('pointerdown', e => {
+  if (actual < 0 || !mueve(fotos[actual])) return;
+  dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); $('previa').setPointerCapture(e.pointerId);
+  empezarToque();
+});
+$('previa').addEventListener('pointermove', e => {
+  if (!toque || !dedos.has(e.pointerId)) return;
+  dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const f = fotos[actual], ps = [...dedos.values()], t = toque;
+  const zoom = ps.length > 1 && t.d ? limite(t.e.zoom * separacion(ps) / t.d, 1, 3) : t.e.zoom;
+  // px de la pantalla -> px de la foto (la vista previa muestra la ventana del marco 1 a 1)
+  const k = $('previa').width / $('previa').getBoundingClientRect().width / zoom;
+  const m = centro(ps), v = ventana(f, base.width, base.height);
+  const sobraX = base.width - v.w / zoom, sobraY = base.height - v.h / zoom;   // cuanto se puede correr
+  f.encuadre = {
+    x: sobraX > 1 ? limite(t.e.x - (m.x - t.p.x) * k / sobraX, 0, 1) : 0.5,
+    y: sobraY > 1 ? limite(t.e.y - (m.y - t.p.y) * k / sobraY, 0, 1) : 0.5,
+    zoom,
+  };
+  pintarPrevia();
+});
+const soltarDedo = e => {
+  if (!dedos.delete(e.pointerId)) return;
+  empezarToque();
+  if (!dedos.size) guardarFoto(fotos[actual]);
+};
+$('previa').addEventListener('pointerup', soltarDedo);
+$('previa').addEventListener('pointercancel', soltarDedo);
+$('centrar').onclick = () => { if (actual >= 0) { fotos[actual].encuadre = null; pintarPrevia(); guardarFoto(fotos[actual]); } };
 
 // ---------- compartir ----------
 // En dos pasos: iOS solo abre la hoja de Compartir si se toca justo antes, y revelar en alta tarda.

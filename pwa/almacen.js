@@ -2,7 +2,8 @@
 // Nada sale del telefono. Si se borra la app de la pantalla de inicio, esto se borra con ella;
 // las fotos originales de la app Fotos no se tocan nunca.
 //   albumes:   { id, nombre, creado }
-//   fotos:     { id, album, blob, mini, nombre, fecha, look, intensidad, conFecha, marco, orden }
+//   fotos:     { id, album, blob, mini, nombre, fecha, look, intensidad, conFecha, marco, encuadre, orden }
+//              encuadre: null o { x, y, zoom } (donde queda la foto dentro del marco; ver app.js)
 //   proyectos: { id, nombre, creado, fotos: [idFoto], collages: [{ id, estilo, semilla, fotos: [idFoto], L, mini, creado }] }
 let conexion = null;
 

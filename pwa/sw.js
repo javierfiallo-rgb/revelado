@@ -1,7 +1,7 @@
 // Modo sin internet: guarda la app la primera vez y despues la abre aunque no haya red.
 // Primero intenta la red (para recibir cambios); si falla, usa la copia guardada.
 // Al cambiar archivos de la app, subir la version de CACHE.
-const CACHE = 'revelado-v7';
+const CACHE = 'revelado-v8';
 const GUARDAR = ['./', './index.html', './app.js', './filtros.js', './collage.js', './marcos.js', './almacen.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 

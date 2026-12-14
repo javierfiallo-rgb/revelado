@@ -54,6 +54,7 @@
 
   .marco { background: #000; border-radius: 12px; overflow: hidden; }
   #previa { display: block; width: 100%; height: auto; }
+  #previa.mueve { touch-action: none; cursor: grab; }   /* con marco, los dedos mueven la foto (no la pagina) */
 
   .chips { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
@@ -163,6 +164,10 @@
       <h2><span id="cuenta"></span></h2>
       <div class="tira"><div id="tira" style="display:contents"></div><button id="elegir2" class="mas" aria-label="Agregar fotos">+</button></div>
       <div class="marco"><canvas id="previa"></canvas></div>
+      <div id="encuadre" class="barra" style="margin-top:8px" hidden>
+        <p class="ayuda" style="margin:0;flex:1">Arrastrá la foto para ubicarla en el marco. Pellizcá para acercarla.</p>
+        <button id="centrar" class="volver">Centrar</button>
+      </div>
 
       <h2>Película</h2>
       <div id="chips" class="chips"></div>
