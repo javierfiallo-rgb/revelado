@@ -663,6 +663,13 @@ const collageListo = async texto => {
 $('cGuardar').onclick = () => collageListo('Collage listo.');
 $('cCompartir').onclick = () => collageListo('Collage listo para compartir.');
 
+// ---------- bienvenida: como instalar la app ----------
+// Solo la primera vez y solo en el navegador. En el iPhone, Safari y la app instalada guardan datos
+// por separado: por eso se mira tambien si ya corre instalada (si no, saldria otra vez al abrirla).
+const instalada = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+if (!instalada && !localStorage.getItem('bienvenida')) $('bienvenida').hidden = false;
+$('continuar').onclick = () => { localStorage.setItem('bienvenida', '1'); $('bienvenida').hidden = true; };
+
 // ---------- arranque ----------
 listarAlbumes().catch(() => aviso('Este navegador no deja guardar álbumes. Abrí la app en Safari.', 0));
 

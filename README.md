@@ -76,6 +76,8 @@ Sacá la tarjeta de la cámara y ponela en un lector de tarjetas para iPhone (SD
 
 ## 2. Instalar Revelado en el iPhone
 
+La primera vez que abrís el link, la app muestra estos pasos con dibujos de dónde tocar. Tocá **Continuar** y no vuelve a salir.
+
 1. Abrí el link de la app en **Safari**.
 2. Tocá **Compartir** → **Agregar a inicio**.
 3. Se abre como una app más, a pantalla completa y fija (sin zoom ni corrimiento de costado).
